@@ -59,3 +59,34 @@ class YandexDiskClient:
                 f"Не удалось загрузить файл '{disk_path}'. "
                 f"Код: {response.status_code}, ответ: {response.text}"
             )
+        
+    def get_download_url(self, disk_path: str) -> str | None:
+        params = {
+            "path": disk_path,
+        }
+
+        response = requests.get(
+            f"{YANDEX_DISK_API}/download",
+            headers=self._get_headers(),
+            params=params,
+            timeout=YANDEX_TIMEOUT,
+        )
+
+        if response.status_code == 404:
+            return None
+
+        response.raise_for_status()
+
+        return response.json().get("href")
+    
+    def download_bytes(self, disk_path: str) -> bytes | None:
+        download_url = self.get_download_url(disk_path)
+
+        if not download_url:
+            return None
+
+        response = requests.get(download_url, timeout=UPLOAD_TIMEOUT)
+        response.raise_for_status()
+        return response.content
+
+  

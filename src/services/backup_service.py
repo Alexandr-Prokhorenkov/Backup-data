@@ -3,7 +3,7 @@ from src.clients.cataas_client import CataasClient
 from src.clients.yandex_disk_client import YandexDiskClient
 from src.models.file_info import FileInfo
 from src.utils.file_utils import sanitize_filename
-from src.utils.json_utils import save_json_file, read_json_file
+from src.utils.json_utils import bytes_to_json, json_to_bytes
 
 
 class BackupService:
@@ -42,15 +42,19 @@ class BackupService:
         safe_name = sanitize_filename(text)
         return f"{safe_name}.{extension}"
 
+
     def _update_json(self, file_info: FileInfo) -> None:
-        json_data = read_json_file(JSON_FILE_NAME)
+        disk_json_path = f"{GROUP_FOLDER}/{JSON_FILE_NAME}"
+
+        existing_json_bytes = self.yandex_disk_client.download_bytes(disk_json_path)
+
+        if existing_json_bytes is None:
+            json_data = []
+        else:
+            json_data = bytes_to_json(existing_json_bytes)
 
         json_data.append(file_info.to_dict())
 
-        save_json_file(JSON_FILE_NAME, json_data)
+        updated_json_bytes = json_to_bytes(json_data)
 
-        with open(JSON_FILE_NAME, "rb") as json_file:
-            self.yandex_disk_client.upload_bytes(
-                f"{GROUP_FOLDER}/{JSON_FILE_NAME}",
-                json_file.read(),
-            )
+        self.yandex_disk_client.upload_bytes(disk_json_path, updated_json_bytes)
